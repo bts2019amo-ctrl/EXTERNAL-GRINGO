@@ -31,6 +31,32 @@ enum PatchCatalog {
         }
     }
 
+    /// PatchHub records may still contain absolute resource links from the old
+    /// panel host. Rebase that exact legacy host to the configured PatchHub
+    /// origin; all other external hosts remain rejected.
+    static func resolvePatchHubResourceURL(_ rawURL: String?, baseURL: URL) -> String? {
+        let legacyHosts: Set<String> = ["painel.proxysystem.org"]
+        guard let rawURL = rawURL?.trimmingCharacters(in: .whitespacesAndNewlines),
+              !rawURL.isEmpty,
+              let resolved = URL(string: rawURL, relativeTo: baseURL)?.absoluteURL,
+              resolved.scheme?.lowercased() == "https",
+              let host = resolved.host?.lowercased(),
+              let baseHost = baseURL.host?.lowercased(),
+              host == baseHost || legacyHosts.contains(host),
+              resolved.user == nil,
+              resolved.password == nil,
+              resolved.port == nil || resolved.port == 443,
+              var components = URLComponents(url: resolved, resolvingAgainstBaseURL: false) else {
+            return nil
+        }
+        if host != baseHost {
+            components.host = baseHost
+            components.port = nil
+        }
+        components.scheme = "https"
+        return components.url?.absoluteString
+    }
+
     struct Entry: Identifiable {
         let id: Int
         let filename: String

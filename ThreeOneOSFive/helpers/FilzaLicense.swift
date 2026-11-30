@@ -230,17 +230,6 @@ enum FilzaLicense {
         let items: [CatalogItem]
     }
 
-    private static func patchHubResolvedURL(_ rawURL: String?, baseURL: URL) -> String? {
-        guard let rawURL = rawURL?.trimmingCharacters(in: .whitespacesAndNewlines),
-              !rawURL.isEmpty,
-              let resolved = URL(string: rawURL, relativeTo: baseURL)?.absoluteURL,
-              resolved.scheme?.lowercased() == "https",
-              resolved.host?.lowercased() == baseURL.host?.lowercased() else {
-            return nil
-        }
-        return resolved.absoluteString
-    }
-
     static func fetchCatalog() async -> (catalog: Catalog?, failureMessage: String?) {
         do {
             let catalogURL = patchHubBaseURL
@@ -280,10 +269,16 @@ enum FilzaLicense {
                       let id = o["id"] as? String,
                       let feature = o["feature"] as? String,
                       let category = PatchCatalog.Category(remoteFeature: feature),
-                      let packageURL = patchHubResolvedURL(o["packageURL"] as? String, baseURL: patchHubBaseURL),
+                      let packageURL = PatchCatalog.resolvePatchHubResourceURL(
+                        o["packageURL"] as? String,
+                        baseURL: patchHubBaseURL
+                      ),
                       let file = o["packageFilename"] as? String,
                       !file.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
-                let iconURL = patchHubResolvedURL(o["iconURL"] as? String, baseURL: patchHubBaseURL)
+                let iconURL = PatchCatalog.resolvePatchHubResourceURL(
+                    o["iconURL"] as? String,
+                    baseURL: patchHubBaseURL
+                )
                 return CatalogItem(
                     id: id,
                     name: o["name"] as? String ?? id,
