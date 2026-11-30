@@ -93,12 +93,17 @@ def main() -> int:
             and 'obj["patches"]' in license_catalog
             and '"feature"' in license_catalog and '"packageURL"' in license_catalog,
             "client consumes PatchHub /api/mobile/catalog and maps feature/package fields")
-    require('patchHubResolvedURL' in license
-            and 'resolved.scheme?.lowercased() == "https"' in license
-            and 'resolved.host?.lowercased() == baseURL.host?.lowercased()' in license
+    catalog_urls = read("ThreeOneOSFive/helpers/PatchCatalog.swift")
+    require('PatchCatalog.resolvePatchHubResourceURL(' in license
+            and 'static func resolvePatchHubResourceURL(_ rawURL: String?, baseURL: URL) -> String?' in catalog_urls
+            and 'resolved.scheme?.lowercased() == "https"' in catalog_urls
+            and 'let legacyHosts: Set<String> = ["painel.proxysystem.org"]' in catalog_urls
+            and 'host == baseHost || legacyHosts.contains(host)' in catalog_urls
+            and 'components.host = baseHost' in catalog_urls
+            and 'components.port = nil' in catalog_urls
             and 'http.url?.host?.lowercased() == patchHubBaseURL.host?.lowercased()' in license_download
             and not any(header in license for header in ('X-Filza-Key', 'X-Filza-Device', 'X-Filza-Transport')),
-            "PatchHub package and icon URLs are HTTPS/same-host and receive no license headers")
+            "PatchHub resource URLs are HTTPS; only the current or exact legacy host is accepted, legacy links are rebased, downloads remain same-host and receive no license headers")
     require('enum PatchHubDownloadOutcome' in license
             and 'case .unsupportedFormat:' in license
             and 'respondeu HTTP' in license_download
