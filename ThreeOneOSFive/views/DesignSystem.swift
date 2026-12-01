@@ -121,7 +121,7 @@ struct FilzaBrandMark: View {
         }
         .frame(width: size, height: size)
         .clipShape(RoundedRectangle(cornerRadius: size * 0.22, style: .continuous))
-        .accessibilityLabel("EXTERNALSYSTEM")
+        .accessibilityLabel("X")
     }
 }
 

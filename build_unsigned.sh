@@ -23,9 +23,9 @@ xcodebuild \
   CODE_SIGN_IDENTITY='' \
   archive
 
-APP="$ARCHIVE/Products/Applications/EXTERNALSYSTEM.app"
+APP="$ARCHIVE/Products/Applications/X.app"
 test -d "$APP"
-/usr/libexec/PlistBuddy -c 'Set :CFBundleExecutable EXTERNALSYSTEM' "$APP/Info.plist" || true
+/usr/libexec/PlistBuddy -c 'Set :CFBundleExecutable X' "$APP/Info.plist" || true
 /usr/libexec/PlistBuddy -c "Set :CFBundlePackageType APPL" "$APP/Info.plist" || true
 mkdir -p "$BUILD_DIR/Payload"
 cp -R "$APP" "$BUILD_DIR/Payload/"
@@ -35,4 +35,5 @@ cp -R "$APP" "$BUILD_DIR/Payload/"
   rm -rf Payload
 )
 python3 "$ROOT/tools/validate_ipa_resources.py" "$IPA"
+python3 "$ROOT/tools/validate_ipa_identity.py" "$IPA"
 echo "$IPA"

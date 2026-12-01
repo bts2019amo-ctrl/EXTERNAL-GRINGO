@@ -14,7 +14,7 @@ struct GameSelectionView: View {
                     ProxySystemLogo(size: 76)
                         .padding(.bottom, 14)
 
-                    Text("EXTERNAL SYSTEM")
+                    Text("X")
                         .font(.system(size: 27, weight: .black, design: .rounded))
                         .tracking(1.4)
                         .foregroundStyle(.white)

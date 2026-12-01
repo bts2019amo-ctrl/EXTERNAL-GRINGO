@@ -14,6 +14,8 @@ if [[ ! -f "$IPA" ]]; then
   "$ROOT/build_unsigned.sh"
 fi
 
+python3 "$ROOT/tools/validate_ipa_identity.py" "$IPA"
+
 WORK_DIR="$(mktemp -d "${TMPDIR:-/tmp}/FilzaBypass-esign.XXXXXX")"
 trap 'rm -rf "$WORK_DIR"' EXIT
 
@@ -32,13 +34,14 @@ if [[ -e "$APP/embedded.mobileprovision" || -e "$APP/_CodeSignature" ]]; then
   exit 1
 fi
 
-if [[ ! -x "$APP/EXTERNALSYSTEM" ]]; then
-  echo "Error: expected executable EXTERNALSYSTEM was not found in the app bundle." >&2
+if [[ ! -f "$APP/Info.plist" ]]; then
+  echo "Error: the app bundle is missing Info.plist." >&2
   exit 1
 fi
 
-if [[ ! -f "$APP/Info.plist" ]]; then
-  echo "Error: the app bundle is missing Info.plist." >&2
+EXECUTABLE=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$APP/Info.plist")
+if [[ "$EXECUTABLE" != "X" || ! -x "$APP/$EXECUTABLE" ]]; then
+  echo "Error: the app bundle does not contain the expected X executable." >&2
   exit 1
 fi
 

@@ -155,13 +155,19 @@ jobs:
           set -euo pipefail
           APP_PATH="${{ steps.app.outputs.app_path }}"
           DISPLAY_NAME=$(/usr/libexec/PlistBuddy -c "Print :CFBundleDisplayName" "$APP_PATH/Info.plist")
+          BUNDLE_NAME=$(/usr/libexec/PlistBuddy -c "Print :CFBundleName" "$APP_PATH/Info.plist")
+          EXECUTABLE=$(/usr/libexec/PlistBuddy -c "Print :CFBundleExecutable" "$APP_PATH/Info.plist")
           SHORT_VERSION=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$APP_PATH/Info.plist")
           BUILD_NUMBER=$(/usr/libexec/PlistBuddy -c "Print :CFBundleVersion" "$APP_PATH/Info.plist")
           if [ "$DISPLAY_NAME" != "X" ]; then
             echo "Nome de exibição inesperado: $DISPLAY_NAME"
             exit 1
           fi
-          if [ "$SHORT_VERSION" != "5.0.11" ] || [ "$BUILD_NUMBER" != "23" ]; then
+          if [ "$BUNDLE_NAME" != "X" ] || [ "$EXECUTABLE" != "X" ] || [ ! -x "$APP_PATH/$EXECUTABLE" ]; then
+            echo "Nome técnico do bundle/executável inesperado: $BUNDLE_NAME / $EXECUTABLE"
+            exit 1
+          fi
+          if [ "$SHORT_VERSION" != "5.0.11" ] || [ "$BUILD_NUMBER" != "24" ]; then
             echo "Versão/build não atualizados: $SHORT_VERSION ($BUILD_NUMBER)"
             exit 1
           fi
@@ -216,6 +222,10 @@ jobs:
       - name: Validar recursos e pixels da IPA
         shell: bash
         run: python3 tools/validate_ipa_resources.py "$RUNNER_TEMP/Filza-External-V1000-unsigned.ipa"
+
+      - name: Validar identidade X e ausência da marca antiga na IPA
+        shell: bash
+        run: python3 tools/validate_ipa_identity.py "$RUNNER_TEMP/Filza-External-V1000-unsigned.ipa"
 
       - name: Subir artefato
         uses: actions/upload-artifact@v4
