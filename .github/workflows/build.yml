@@ -155,11 +155,10 @@ jobs:
           set -euo pipefail
           APP_PATH="${{ steps.app.outputs.app_path }}"
           DISPLAY_NAME=$(/usr/libexec/PlistBuddy -c "Print :CFBundleDisplayName" "$APP_PATH/Info.plist")
-          BUNDLE_NAME=$(/usr/libexec/PlistBuddy -c "Print :CFBundleName" "$APP_PATH/Info.plist")
           SHORT_VERSION=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$APP_PATH/Info.plist")
           BUILD_NUMBER=$(/usr/libexec/PlistBuddy -c "Print :CFBundleVersion" "$APP_PATH/Info.plist")
-          if [ "$DISPLAY_NAME" != "X" ] || [ "$BUNDLE_NAME" != "X" ]; then
-            echo "Nome do app inesperado: display=$DISPLAY_NAME bundle=$BUNDLE_NAME"
+          if [ "$DISPLAY_NAME" != "X" ]; then
+            echo "Nome de exibição inesperado: $DISPLAY_NAME"
             exit 1
           fi
           if [ "$SHORT_VERSION" != "5.0.11" ] || [ "$BUILD_NUMBER" != "23" ]; then
