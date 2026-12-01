@@ -261,6 +261,8 @@ def main() -> int:
             "both Xcode configurations generate the new version/build")
     require(project_settings.count("INFOPLIST_KEY_CFBundleDisplayName = X;") == 2,
             "both Xcode configurations label the app X")
+    require(project_settings.count("INFOPLIST_KEY_CFBundleName = X;") == 2,
+            "both Xcode configurations set the bundle name to X")
     require("TutorialsView.swift in Sources" in project_settings
             and "Tutorials folder in Resources" in project_settings,
             "Xcode compiles TutorialsView and copies the Tutorials folder into the app bundle")
