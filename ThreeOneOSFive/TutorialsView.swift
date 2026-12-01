@@ -69,14 +69,19 @@ private final class TutorialRemoteStore: ObservableObject {
                 errorMessage = "O PatchHub respondeu HTTP \(http.statusCode)."
                 return
             }
+            guard http.url?.scheme?.lowercased() == "https",
+                  http.url?.host?.lowercased() == allowedHost.lowercased() else {
+                errorMessage = "O catálogo de tutoriais respondeu por um endereço HTTPS inesperado."
+                return
+            }
             let catalog = try JSONDecoder().decode(TutorialCatalog.self, from: data)
             let valid = catalog.tutorials.filter { validateMetadata($0) }
-            items = valid.sorted { $0.sortOrder < $1.sortOrder }
             saveCatalog(catalog)
             var failedDownloads = 0
             for tutorial in valid {
                 if !(await downloadIfNeeded(tutorial)) { failedDownloads += 1 }
             }
+            items = valid.filter { isCachedVideoValid($0) }.sorted { $0.sortOrder < $1.sortOrder }
             let validIDs = Set(valid.map(\.id))
             for file in (try? FileManager.default.contentsOfDirectory(at: cache, includingPropertiesForKeys: nil)) ?? []
             where file.pathExtension == "mp4" && !validIDs.contains(file.deletingPathExtension().lastPathComponent) {
@@ -106,7 +111,9 @@ private final class TutorialRemoteStore: ObservableObject {
                 request.timeoutInterval = 0
                 let (bytes, response) = try await URLSession.shared.bytes(for: request)
                 guard let http = response as? HTTPURLResponse,
-                      (200..<300).contains(http.statusCode) else {
+                      (200..<300).contains(http.statusCode),
+                      http.url?.scheme?.lowercased() == "https",
+                      http.url?.host?.lowercased() == allowedHost.lowercased() else {
                     throw URLError(.badServerResponse)
                 }
                 var hasEvent = false
@@ -132,16 +139,26 @@ private final class TutorialRemoteStore: ObservableObject {
 
     func fileURL(for item: RemoteTutorial) -> URL? {
         let url = cache.appendingPathComponent(item.id).appendingPathExtension("mp4")
-        return FileManager.default.fileExists(atPath: url.path) ? url : nil
+        guard validateMetadata(item),
+              let values = try? url.resourceValues(forKeys: [.fileSizeKey]),
+              values.fileSize == item.videoSize else { return nil }
+        return url
     }
 
     private func validateMetadata(_ item: RemoteTutorial) -> Bool {
         guard let url = URL(string: item.videoURL),
               url.scheme?.lowercased() == "https",
               url.host?.lowercased() == allowedHost.lowercased(),
+              url.user == nil,
+              url.password == nil,
+              url.port == nil || url.port == 443,
+              item.id.range(of: "^[A-Za-z0-9._-]{1,128}$", options: .regularExpression) != nil,
+              item.id != ".",
+              item.id != "..",
               item.videoSize > 0,
               item.videoSize <= 250 * 1024 * 1024,
               item.videoSHA256.count == 64,
+              item.videoSHA256.allSatisfy({ "0123456789abcdefABCDEF".contains($0) }),
               item.mimeType.hasPrefix("video/") else { return false }
         return true
     }
@@ -150,7 +167,8 @@ private final class TutorialRemoteStore: ObservableObject {
         let url = cache.appendingPathComponent("catalog.json")
         guard let data = try? Data(contentsOf: url),
               let catalog = try? JSONDecoder().decode(TutorialCatalog.self, from: data) else { return }
-        items = catalog.tutorials.filter { validateMetadata($0) }.sorted { $0.sortOrder < $1.sortOrder }
+        items = catalog.tutorials.filter { isCachedVideoValid($0) }
+            .sorted { $0.sortOrder < $1.sortOrder }
     }
 
     private func saveCatalog(_ catalog: TutorialCatalog) {
@@ -160,6 +178,12 @@ private final class TutorialRemoteStore: ObservableObject {
         } catch {
             log("tutorial catalog cache write failed: \(error.localizedDescription)")
         }
+    }
+
+    private func isCachedVideoValid(_ item: RemoteTutorial) -> Bool {
+        guard let url = fileURL(for: item),
+              let data = try? Data(contentsOf: url, options: .mappedIfSafe) else { return false }
+        return data.count == item.videoSize && sha256(data) == item.videoSHA256
     }
 
     private func downloadIfNeeded(_ item: RemoteTutorial) async -> Bool {
@@ -208,7 +232,7 @@ struct TutorialsView: View {
 
     private var remoteItems: [TutorialItem] {
         remote.items.compactMap { item in
-            guard let url = URL(string: item.videoURL) else { return nil }
+            guard let url = remote.fileURL(for: item) else { return nil }
             return TutorialItem(id: item.id, title: item.title, subtitle: item.subtitle, localURL: url, thumbnail: nil, icon: "play.rectangle.fill")
         }
     }

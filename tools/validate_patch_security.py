@@ -250,12 +250,17 @@ def main() -> int:
             "entry and dashboard expose only the FF Normal game choice")
     info = plistlib.loads((APP / "Info.plist").read_bytes())
     require(info.get("CFBundleShortVersionString") == "5.0.11"
-            and info.get("CFBundleVersion") == "22",
+            and info.get("CFBundleVersion") == "23",
             "source Info.plist has the new version/build required to update the installed app")
+    require(info.get("CFBundleDisplayName") == "X"
+            and info.get("CFBundleName") == "X",
+            "source Info.plist installs the app with the requested X name")
     project_settings = read("ThreeOneOSFive.xcodeproj/project.pbxproj")
-    require(project_settings.count("CURRENT_PROJECT_VERSION = 22;") == 2
+    require(project_settings.count("CURRENT_PROJECT_VERSION = 23;") == 2
             and project_settings.count("MARKETING_VERSION = 5.0.11;") == 2,
             "both Xcode configurations generate the new version/build")
+    require(project_settings.count("INFOPLIST_KEY_CFBundleDisplayName = X;") == 2,
+            "both Xcode configurations label the app X")
     require("TutorialsView.swift in Sources" in project_settings
             and "Tutorials folder in Resources" in project_settings,
             "Xcode compiles TutorialsView and copies the Tutorials folder into the app bundle")
@@ -287,16 +292,20 @@ def main() -> int:
             and 'read(upToCount: signature.count)' in anti
             and 'APPROVED_TUTORIAL_SHA256' in resource_tests
             and 'return remoteItems' in tutorials_view
+            and 'remote.fileURL(for: item)' in tutorials_view
+            and 'sha256(data) == item.videoSHA256' in tutorials_view
             and 'tutorial_error_others' not in tutorials_view,
-            "tutorial tab contains no bundled videos and only renders validated remote media")
+            "tutorial tab receives remote entries, verifies downloaded MP4 size/hash, and plays the local copy")
     require('ftyp' in resource_tests and 'offset = 4' in resource_tests,
             "resource validator includes MOV/MP4/M4V ftyp offset-4 test cases")
 
     icon_path = APP / "Assets.xcassets/AppIcon.appiconset/AppIcon-1024.png"
     mark_path = APP / "ProxySystem.png"
     require(icon_path.is_file() and mark_path.is_file()
-            and icon_path.read_bytes() != mark_path.read_bytes(),
-            "Calculadora app icon is separate from the internal activation artwork")
+            and icon_path.read_bytes() != mark_path.read_bytes()
+            and icon_path.read_bytes().startswith(b"\x89PNG\r\n\x1a\n")
+            and icon_path.read_bytes()[16:24] == bytes.fromhex("0000040000000400"),
+            "X app icon is the separate 1024x1024 PNG and does not replace internal activation artwork")
     print("Security source audit completed.")
     return 0
 
